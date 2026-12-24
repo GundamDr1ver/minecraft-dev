@@ -38,11 +38,11 @@ test('an empty DoH answer never produces a false stale verdict', () => {
 test('the table lists both resolutions and the status', () => {
   const table = renderDiagnoseTable([
     row('github.com', { systemIps: ['1.1.1.1'], dohIps: ['2.2.2.2'], status: 'dns-stale' }),
-    row('repo.papermc.io', { tcpMs: 40 }),
+    row('meta.fabricmc.net', { tcpMs: 40 }),
   ])
   assert.match(table, /\| 主机 \| 系统解析 \| DoH 解析 \| TCP \| 判定 \|/)
   assert.match(table, /github\.com.*1\.1\.1\.1.*2\.2\.2\.2.*dns-stale/)
-  assert.match(table, /repo\.papermc\.io.*40ms.*ok/)
+  assert.match(table, /meta\.fabricmc\.net.*40ms.*ok/)
 })
 
 test('an unreachable DoH adds a caveat instead of flagging every host', () => {
@@ -58,7 +58,7 @@ test('the verdict points at the flush command for stale DNS and at mirrors for b
   assert.match(blocked, /TCP 443 被拦/)
   const githubOnly = renderDiagnoseVerdict([
     row('github.com', { status: 'tcp-blocked' }),
-    row('repo.papermc.io', { status: 'ok' }),
+    row('meta.fabricmc.net', { status: 'ok' }),
   ])
   assert.match(githubOnly, /npm 镜像|registry\.npmmirror\.com/)
   assert.equal(renderDiagnoseVerdict([row('github.com')]), '全部可达：网络与 DNS 正常，构建失败另有原因。')
@@ -86,5 +86,6 @@ test('the init script mirrors Central and the plugin portal but keeps loader rep
     assert.equal(script.includes(direct), false, `${direct} must stay direct, not mirrored`)
   }
   assert.equal(MAVEN_MIRRORS.length >= 2, true)
-  assert.equal(PROBE_HOSTS.includes('repo.papermc.io'), true)
+  assert.equal(PROBE_HOSTS.includes('meta.fabricmc.net'), true)
+  assert.equal(PROBE_HOSTS.includes('repo.papermc.io'), false)
 })

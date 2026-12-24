@@ -1,6 +1,6 @@
 # {{name}}
 
-{{name}} — a Fabric mod for Minecraft {{mcVersion}} (26.x line), scaffolded by minecraft-dev.
+{{name}} — a Fabric mod for Minecraft {{mcVersion}} (26.3+ line), scaffolded by minecraft-dev.
 
 ## Build
 
@@ -20,8 +20,8 @@ Copy `build/libs/{{name}}-0.1.0.jar` into your Fabric server's `mods/` directory
 
 ## Notes
 
-- 26.x 线用原生 fabric-loom（无 -remap）与 `implementation` 依赖配置；loom 默认官方映射，无独立映射行。
-- 26.x 生态仍在跟进中（2026-06 起的新线），第三方模组库可能滞后。
+- 26.x uses the native fabric-loom plugin (no -remap), `implementation` dependencies and no separate mappings line (official names).
+- Java 25 is required for Minecraft 26.3+.
 
 ## Layout
 

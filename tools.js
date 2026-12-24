@@ -1,9 +1,8 @@
 /**
- * Minecraft development tools for DeepSeek Harness. v0.3 registers
- * `mc_scaffold` for Paper, Fabric, Forge (1.7.10/1.12.2/1.16.5/1.20.1),
- * NeoForge and Spigot (1.7.10/1.12.2), plus `mc_gradle` (v0.3) which runs a
- * Gradle task via the project wrapper. Deployment tunables (gradle timeout,
- * output tail) are Config fields — see cordis.patch.yml.
+ * Minecraft development tools for DeepSeek Harness. This fork registers
+ * `mc_scaffold` for Fabric + Minecraft 26.3+, plus `mc_gradle` which runs a
+ * Gradle task via the project wrapper, `mc_arbitrate` for sharded work, and
+ * `mc_network`. Deployment tunables are Config fields — see cordis.patch.yml.
  * @module minecraft-dev/tools
  */
 
@@ -19,9 +18,9 @@ import { SUPPORTED_PLATFORMS } from './lib/versions.js'
 const SCAFFOLD_DESCRIPTION = `Create a new Minecraft project from the bundled template. `
   + `Generates the complete Gradle project: build scripts, main class, plugin/mod metadata, `
   + `and a Gradle wrapper so the project builds without a Gradle installation. `
-  + `Supported platforms: ${SUPPORTED_PLATFORMS.join(', ')}. `
-  + `targetDir must be a new or empty directory. javaVersion defaults to the era's level `
-  + `(8 for the 1.7.10/1.12.2/1.16.5 lines, 17 for 1.20.x, 21 for 1.21.x, 25 for 26.x) when omitted. `
+  + `Supported platforms: ${SUPPORTED_PLATFORMS.join(', ')}; supported Minecraft versions: 26.3 and newer. `
+  + `Pinned verified lines: 26.3, 26.4. Newer Fabric versions are resolved from official metadata and marked unverified. `
+  + `targetDir must be a new or empty directory. javaVersion is 25 for this fork. `
   + `After scaffolding, run "gradlew.bat build" (Windows) or "./gradlew build" in targetDir; `
   + `the first build downloads dependencies and takes several minutes.`
 
@@ -89,12 +88,28 @@ export function apply(ctx, config = {}) {
       minecraftVersion: {
         type: 'string',
         required: true,
-        description: 'Target Minecraft version, e.g. 1.7.10, 1.12.2, 1.16.5, 1.21.8, 1.21.x, 26.3. Paper, Fabric and NeoForge accept ANY version published by the loader: unpinned versions are resolved from the official metadata (network) and marked unverified; Forge and Spigot stay on the pinned lines.',
+        description: 'Target Minecraft version, 26.3 or newer (e.g. 26.3, 26.4, 26.5). Versions newer than the pinned 26.3/26.4 lines are resolved from Fabric metadata (network) and marked unverified.',
       },
       javaVersion: {
         type: 'integer',
-        enum: [8, 17, 21, 25],
-        description: 'Java language level (8, 17, 21, or 25). Omit to use the era default: 8 for the 1.7.10/1.12.2/1.16.5 lines (spigot/forge), 17 for 1.20.x, 21 for 1.21.x, 25 for 26.x.',
+        enum: [25],
+        description: 'Java language level. The supported 26.3+ Fabric lines use Java 25; omit to use the default.',
+      },
+      loomVersion: {
+        type: 'string',
+        description: 'Optional override for dynamic (unpinned) versions only: Fabric Loom version to put in build.gradle.',
+      },
+      gradleVersion: {
+        type: 'string',
+        description: 'Optional override for dynamic versions only: Gradle wrapper version.',
+      },
+      loaderVersion: {
+        type: 'string',
+        description: 'Optional override for dynamic versions only: Fabric Loader version.',
+      },
+      fabricApiVersion: {
+        type: 'string',
+        description: 'Optional override for dynamic versions only: Fabric API version.',
       },
     },
     output: {
@@ -113,10 +128,10 @@ export function apply(ctx, config = {}) {
           },
           buildCommand: { type: 'string', required: true, description: SCAFFOLD_OUTPUT_DESCRIPTION.buildCommand },
           wrapperReady: { type: 'boolean', required: true, description: SCAFFOLD_OUTPUT_DESCRIPTION.wrapperReady },
-          resolution: { type: 'string', required: true, description: 'pinned (verified matrix), dynamic (resolved from loader metadata) or pinned-lenient (Paper without a metadata check).' },
+          resolution: { type: 'string', required: true, description: 'pinned (verified Fabric matrix) or dynamic (resolved from Fabric metadata).' },
           unverified: { type: 'boolean', required: true, description: 'True when the project has not been through the pinned build verification.' },
           sources: { type: 'array', items: { type: 'string' }, description: 'Metadata documents a dynamic resolution read.' },
-          note: { type: 'string', description: 'Why a dynamic resolution is unverified, or what lenient fallback happened.' },
+          note: { type: 'string', description: 'Why a dynamic resolution is unverified.' },
         },
       },
       render: (_args, value) => [{
@@ -125,8 +140,8 @@ export function apply(ctx, config = {}) {
           + `(${value.filesCreated.length} files, Gradle wrapper included). `
           + `Build with: ${value.buildCommand} — the first build downloads dependencies and takes several minutes.`
           + (value.resolution === 'pinned' ? '' : `\nResolution: ${value.resolution}${value.unverified ? ' (unverified)' : ''}${value.note ? ` — ${value.note}` : ''}`)
-          + (value.platform === 'spigot' && value.minecraftVersion.startsWith('1.7')
-            ? `\nNote: before building, place the vendored API jar into ${value.projectDir}\\libs\\ per libs/README.txt (no public maven hosts 1.7.10 spigot-api).`
+          + (value.unverified
+            ? '\nThis is a newly resolved Fabric release: its coordinates come from metadata and have not been through the pinned build verification. Run the build and report the result.'
             : ''),
       }],
     },
@@ -138,6 +153,12 @@ export function apply(ctx, config = {}) {
         packageName: args.packageName,
         minecraftVersion: args.minecraftVersion,
         javaVersion: args.javaVersion,
+        overrides: {
+          ...(args.loomVersion === undefined ? {} : { loomVersion: args.loomVersion }),
+          ...(args.gradleVersion === undefined ? {} : { gradleVersion: args.gradleVersion }),
+          ...(args.loaderVersion === undefined ? {} : { loaderVersion: args.loaderVersion }),
+          ...(args.fabricApiVersion === undefined ? {} : { fabricApiVersion: args.fabricApiVersion }),
+        },
         signal: exec.signal,
       })
     },
@@ -221,7 +242,7 @@ export function apply(ctx, config = {}) {
       },
       projectDir: { type: 'string', required: true, description: 'Absolute path of the project root (must exist).' },
       platform: { type: 'string', enum: [...SUPPORTED_PLATFORMS], description: 'freeze: project platform.' },
-      minecraftVersion: { type: 'string', description: 'freeze: Minecraft line, e.g. 1.21.8 or 26.3.' },
+      minecraftVersion: { type: 'string', description: 'freeze: supported Minecraft version, e.g. 26.3 or 26.4.' },
       packageName: { type: 'string', description: 'freeze: Java package for the frozen contract (default mcdev.contract).' },
       modules: {
         type: 'array',

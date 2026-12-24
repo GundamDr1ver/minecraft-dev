@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 /**
- * Generate the offline signature index for every platform line this plugin
- * supports.
+ * Generate the offline signature index for every Fabric line this plugin
+ * supports (Minecraft 26.3+).
  *
  * The line matrix is not maintained here: it is read from `lib/versions.js`
  * (`PLATFORM_LINES`), the same table `mc_scaffold` uses, so the corpus cannot
- * drift from the versions the plugin actually pins. Today that is 19 lines
- * spanning MC 1.7.10 … 26.3.
+ * drift from the versions the plugin actually pins.
  *
  * Why this exists: the skills forbid writing API signatures from memory, and the
  * web fallback is unreliable (maven hosts are routinely unreachable here). A
@@ -16,22 +15,20 @@
  * Resolution order per artefact:
  *   1. Gradle's module cache (exact version, then any version of the same line);
  *   2. `.cache/mc-api/` (previous downloads);
- *   3. upstream maven, with retries. Snapshots (`-R0.1-SNAPSHOT`) are resolved to
- *      their timestamped file name first, because the literal `-SNAPSHOT` URL
- *      does not exist on the server.
+ *   3. Fabric's maven, with retries. The aggregate Fabric API POM names the
+ *      module jars whose public signatures are extracted.
  *
- * Extraction uses `javap -public` on a compiled jar, which works even when only
- * the binary is published (Paper's snapshot lines and Forge's universal jars
- * publish no sources at all). A sources jar is used when it is the only thing
- * available, and the header records that.
+ * Extraction uses `javap -public` on the compiled Fabric API module jars. A
+ * sources jar is used when it is the only thing available, and the header
+ * records that.
  *
  * Every line gets a depth tier: each platform's newest line is `deep` (300 KB),
  * historical lines are `wide` (100 KB). Pass `--line` to force one line deep.
  *
  * Usage:
  *   node scripts/fetch-mc-api-index.mjs --all
- *   node scripts/fetch-mc-api-index.mjs --platform paper --all
- *   node scripts/fetch-mc-api-index.mjs --platform paper --line 1.20.6
+ *   node scripts/fetch-mc-api-index.mjs --platform fabric --all
+ *   node scripts/fetch-mc-api-index.mjs --platform fabric --line 26.4
  *   node scripts/fetch-mc-api-index.mjs --check
  *
  * @module minecraft-dev/scripts/fetch-mc-api-index
@@ -41,7 +38,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { defaultJavaVersion, paperApiVersion, PLATFORM_LINES } from '../lib/versions.js'
+import { defaultJavaVersion, PLATFORM_LINES } from '../lib/versions.js'
 import {
   download,
   extractArchive,
@@ -70,35 +67,11 @@ const CORPUS_RAW_BUDGET = 3 * 1024 * 1024
  * listing, and the licence line recorded in the NOTICE.
  */
 const PLATFORMS = {
-  paper: {
-    skill: 'minecraft-paper-plugin',
-    packages: ['org.bukkit.', 'io.papermc.paper.'],
-    packagePriority: ['org.bukkit', 'org.bukkit.event', 'io.papermc.paper'],
-    license: 'Paper API — https://docs.papermc.io/ (Bukkit: GPLv3; Paper patches: MIT)',
-  },
   fabric: {
     skill: 'minecraft-fabric-mod',
     packages: ['net.fabricmc.fabric.api.'],
     packagePriority: ['net.fabricmc.fabric.api'],
     license: 'Fabric API — Apache-2.0, https://github.com/FabricMC/fabric',
-  },
-  neoforge: {
-    skill: 'minecraft-neoforge-mod',
-    packages: ['net.neoforged.neoforge.', 'net.neoforged.fml.', 'net.neoforged.bus.'],
-    packagePriority: ['net.minecraftforge.fml.common', 'net.minecraftforge.event', 'net.minecraftforge.registries', 'net.minecraftforge.common', 'net.minecraftforge.oredict'],
-    packagePriority: ['net.neoforged.neoforge.event', 'net.neoforged.neoforge.registries', 'net.neoforged.neoforge.common', 'net.neoforged.fml', 'net.neoforged.bus'],
-    license: 'NeoForge — LGPL-2.1, https://github.com/neoforged/NeoForge',
-  },
-  forge: {
-    skill: 'minecraft-forge-mod',
-    packages: ['net.minecraftforge.fml.', 'net.minecraftforge.event.', 'net.minecraftforge.registries.', 'net.minecraftforge.common.'],
-    license: 'MinecraftForge — LGPL-2.1, https://github.com/MinecraftForge/MinecraftForge',
-  },
-  spigot: {
-    skill: 'minecraft-spigot-legacy',
-    packages: ['org.bukkit.'],
-    packagePriority: ['org.bukkit', 'org.bukkit.event'],
-    license: 'Spigot API — GPLv3, https://hub.spigotmc.org/',
   },
 }
 
@@ -110,28 +83,6 @@ async function fetchText(url, timeout = 25_000) {
   } catch {
     return undefined
   }
-}
-
-/**
- * Resolve a `-SNAPSHOT` artefact to its timestamped file name.
- *
- * Maven stores snapshots as `<artifact>-<version-minus-SNAPSHOT>-<timestamp>-<build>.<ext>`;
- * requesting the literal `-SNAPSHOT` URL returns 404. The per-version metadata
- * carries the timestamp/build pair.
- * @param {string} base - version directory URL, no trailing slash.
- * @param {string} artifact - artefact id, e.g. `paper-api`.
- * @param {string} version - e.g. `1.21.11-R0.1-SNAPSHOT`.
- * @param {string} extension - `jar` or `sources.jar`.
- * @returns {Promise<string|undefined>} absolute download URL.
- */
-async function resolveSnapshot(base, artifact, version, extension) {
-  const metadata = await fetchText(`${base}/maven-metadata.xml`)
-  if (!metadata) return undefined
-  const stamp = /<timestamp>([^<]+)<\/timestamp>/.exec(metadata)?.[1]
-  const build = /<buildNumber>([^<]+)<\/buildNumber>/.exec(metadata)?.[1]
-  if (!stamp || !build) return undefined
-  const snapshotVersion = version.replace(/-SNAPSHOT$/, '')
-  return `${base}/${artifact}-${snapshotVersion}-${stamp}-${build}.${extension}`
 }
 
 /**
@@ -162,18 +113,6 @@ function fromGradleCache(groupPath, version, kind) {
   return candidates.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }))[0]
 }
 
-/** Same lookup, but accepting any cached version sharing a line prefix. */
-function fromGradleCacheByPrefix(groupPath, prefix, kind) {
-  const root = join(GRADLE_CACHE, ...groupPath.split('/'))
-  if (!existsSync(root)) return undefined
-  const versions = readdirSync(root).filter(version => version.startsWith(prefix))
-  for (const version of versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))) {
-    const hit = fromGradleCache(groupPath, version, kind)
-    if (hit) return hit
-  }
-  return undefined
-}
-
 /** Download `url` into the cache; returns the path when it landed. */
 async function cachedDownload(platform, name, url, timeout = 120_000) {
   const dest = join(CACHE, platform, name)
@@ -191,69 +130,6 @@ async function cachedDownload(platform, name, url, timeout = 120_000) {
 async function resolveLineArtifact(platformName, entry) {
   const mc = entry.defaultMcVersion
   const coords = entry.coords ?? {}
-
-  if (platformName === 'paper') {
-    const version = paperApiVersion(mc)
-    const groupPath = 'io.papermc.paper/paper-api'
-    const exact = fromGradleCache(groupPath, version, 'binary')
-    if (exact) return { path: exact.path, kind: 'binary', version: exact.version, origin: `gradle-cache ${exact.path}` }
-    if (version.endsWith('.build.+')) {
-      const metadata = await fetchText('https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml')
-      const builds = [...(metadata ?? '').matchAll(/<version>([^<]+)<\/version>/g)].map(match => match[1])
-      const resolved = builds.filter(candidate => candidate.startsWith(version.replace('.+', '.')) && candidate.endsWith('-stable')).at(-1)
-      if (!resolved) return { error: 'no-build-found' }
-      const cached = fromGradleCache(groupPath, resolved, 'binary') ?? fromGradleCacheByPrefix(groupPath, version.replace('.+', '.'), 'binary')
-      if (cached) return { path: cached.path, kind: 'binary', version: cached.version, origin: `gradle-cache ${cached.path}` }
-      const url = `https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/${resolved}/paper-api-${resolved}.jar`
-      const path = await cachedDownload('paper', `paper-api-${resolved}.jar`, url)
-      return path ? { path, kind: 'binary', version: resolved, origin: `download ${url}` } : { error: 'host-unreachable' }
-    }
-    // `-R0.1-SNAPSHOT`: resolve the timestamped file name first.
-    const base = `https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/${version}`
-    const url = await resolveSnapshot(base, 'paper-api', version, 'jar')
-    if (!url) return { error: 'snapshot-unresolved' }
-    const path = await cachedDownload('paper', `paper-api-${version}.jar`, url)
-    return path ? { path, kind: 'binary', version, origin: `download ${url}` } : { error: 'host-unreachable' }
-  }
-
-  if (platformName === 'neoforge') {
-    const version = coords.neoVersion
-    const groupPath = 'net.neoforged/neoforge'
-    const exact = fromGradleCache(groupPath, version, 'sources') ?? fromGradleCache(groupPath, version, 'binary')
-    if (exact) {
-      return {
-        path: exact.path,
-        kind: /-sources\.jar$/.test(exact.path) ? 'sources' : 'binary',
-        version,
-        origin: `gradle-cache ${exact.path}`,
-      }
-    }
-    for (const [suffix, kind] of [['-sources.jar', 'sources'], ['.jar', 'binary']]) {
-      const url = `https://maven.neoforged.net/releases/net/neoforged/neoforge/${version}/neoforge-${version}${suffix}`
-      const path = await cachedDownload('neoforge', `neoforge-${version}${suffix}`, url, 60_000)
-      if (path) return { path, kind, version, origin: `download ${url}` }
-    }
-    return { error: 'host-unreachable' }
-  }
-
-  if (platformName === 'forge') {
-    const combined = `${mc}-${coords.forgeVersion}`
-    const groupPath = 'net.minecraftforge/forge'
-    const cached = fromGradleCache(groupPath, combined, 'binary')
-    if (cached) return { path: cached.path, kind: 'binary', version: combined, origin: `gradle-cache ${cached.path}` }
-    const url = `https://maven.minecraftforge.net/net/minecraftforge/forge/${combined}/forge-${combined}-universal.jar`
-    const path = await cachedDownload('forge', `forge-${combined}-universal.jar`, url, 90_000)
-    return path ? { path, kind: 'binary', version: combined, origin: `download ${url}` } : { error: 'host-unreachable' }
-  }
-
-  if (platformName === 'spigot') {
-    const version = `${mc}-R0.1-SNAPSHOT`
-    const base = `https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/${version}`
-    const url = await resolveSnapshot(base, 'spigot-api', version, 'jar')
-    if (!url) return { error: 'snapshot-unresolved' }
-    const path = await cachedDownload('spigot', `spigot-api-${version}.jar`, url, 90_000)
-    return path ? { path, kind: 'binary', version, origin: `download ${url}` } : { error: 'host-unreachable' }
-  }
 
   // fabric: the aggregate artefact is a bundle; modules come from its POM.
   const apiVersion = coords.fabricApiVersion

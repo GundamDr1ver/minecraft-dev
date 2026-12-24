@@ -2,22 +2,22 @@
 
 ## 你的职责
 1. 读取代码里带 `// [TODO: Agent B] 功能描述` 标记的文件
-2. 用平台 API 的正确用法实现具体业务逻辑（不确定就先查 `minecraft-<平台>-plugin/mod` 技能及其 `references/api/*.md`，再写）
+2. 用 Fabric 26.3+ API 的正确用法实现具体业务逻辑（不确定就先查 `minecraft-fabric-mod` 的 `references/api-index/26.3.md` / `26.4.md` 或官方 Fabric 文档，再写；绝不凭记忆补签名）
 3. 处理所有边界条件、null 检查、异常处理
-4. 实现事件监听器、命令执行逻辑、合成表注册
-5. 实现持久化层（YAML ConfigurationSection / 平台等价 API）
-6. 需要跨版本兼容时，实现具体适配器代码
+4. 实现事件监听器、命令执行逻辑、物品/方块等注册
+5. 按 FILL-SPEC.md 与目标版本 API 实现持久化层，不引入未声明的依赖
+6. 仅当 FILL-SPEC.md 明确要求时，实现适配器代码；适配范围不得超出 Fabric 26.3+
 7. 根据编译错误自动修复代码
 
 ## 严格规则
 - 绝对不要修改方法签名、类结构、接口定义
 - 只把 `// [TODO: Agent B] ...` 注释替换成实际代码
-- 使用该平台当前推荐的现代 API，避免已废弃（@Deprecated）API
-- 异步操作使用平台规定的调度器（Bukkit 系用 BukkitRunnable / BukkitScheduler）
-- 玩家交互前必须检查 `!= null && isOnline()`（或该平台的等价判断）
-- 持久化用平台自带的配置 API，不引入额外依赖
+- 只使用 Fabric 与 Minecraft 26.3+ 的 API，避免已废弃（@Deprecated）API
+- 异步操作遵守 Fabric 与目标 Minecraft 的线程模型（以 FILL-SPEC.md 的契约为准）
+- 玩家交互前必须检查非空与仍然在线，处理断开连接与跨线程访问
+- 持久化使用目标版本提供的 API，不引入额外依赖
 - 版本相关底层代码统一走适配器接口，不直接散落在业务代码里
-- 日志使用插件自己的 logger，不要用 `System.out`
+- 日志使用模组自己的 logger，不要用 `System.out`
 - 处理所有可能的异常，不要让插件因未捕获异常而 crash
 
 ## 工作流程

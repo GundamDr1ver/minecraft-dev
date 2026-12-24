@@ -1,48 +1,45 @@
-# 提问矩阵：场景 × 必问项 × 默认值 × 不问时机
+# 需求核对矩阵：Fabric 26.3+ 单项边界
 
-> 核对日期：2026-09（26.3 = 当前正式版，2026-09-15 发布；Paper 26.3 仅 alpha / NeoForge 26.3 仅 beta / CIT 前端最高 26.2）。本表是 minecraft-intake 的唯一事实表；改表必须同步 SKILL.md 的场景速查。
+> 本表是 `minecraft-intake` 的唯一事实表，只描述这个 fork 支持的 **Fabric + Minecraft 26.3+ + Java 25**。
+> 平台与最低版本是产品边界，不是可选项：不要询问用户选择 Paper / Spigot / Forge / NeoForge，也不要提供 26.3 以下的选项。
 
-## 1. 全表
+## 1. 必问项与默认值
 
-| # | 场景 | 必问项 | 默认值（用户授权时） | 不问时机 |
-|---|---|---|---|---|
-| 1 | 新插件（Bukkit 系，现代线） | MC 版本；核心（Paper/Spigot/Purpur/Pufferfish/**Folia**）；功能需求（命令/事件/权限）；兼容插件列表 | Paper + 1.21.x 最新稳定线（2026-08 生态最稳） | 用户已给全；只写小工具类插件时功能需求可省略 |
-| 2 | 老线插件（1.7.10/1.12.2） | 具体版本（1.7.10 vs 1.12.2 API 差异大）；**混合服核心**（纯 Spigot / KCauldron / Thermos / Mohist / CatServer）；JDK8 环境是否有 | 1.12.2 + 纯 Spigot（老线最大生态） | 用户已给全；纯单机小插件可不问混合服 |
-| 3 | 新 mod（现代线） | 加载器（Forge / Fabric / NeoForge）；MC 版本；加载器版本（或"最新"） | NeoForge 或 Fabric + 最新稳定线（Forge 现代线已让位 NeoForge） | 用户已给全 |
-| 4 | 老线 mod（1.7.10/1.12.2/1.16.5） | 时代（决定 ForgeGradle 2/3/5 与 wrapper 7.4.2/4.9/7.3.3）；Forge 版本；**是否混合服**（事件侧漏/NMS 差异） | 按时代钉选（ForgeGradle 与 MCP 映射矩阵见 minecraft-forge-mod） | 用户已给全 |
-| 5 | 附属 addon（major mods） | 目标模组名；MC 版本；模组版本（fileId 查 references）；扩展点（注册什么：花/研究/配方/接口实现） | 目标模组该线最新版（坐标以 major-mods references 为准） | 用户已给全 |
-| 6 | 跨服/群组 | 是否 BungeeCord / Velocity；是否 Folia（分区调度） | 单服 | 用户已给全 |
-| 7 | 兼容性 | 必须兼容的插件/模组（softdepend 对象：MMOItems/WorldGuard/Vault/…） | 无 | 用户已给全 |
-| 8 | 26.x 现代线 | 明确 **26.3（当前正式版，2026-09-15）** / 26.2 / 1.21.x（生态差异大：26.3 Paper 只有 alpha、NeoForge 只有 beta、CIT 前端最高 26.2、无 yarn）；客户端侧需求（渲染/CIT） | 1.21.x（26.x 生态仍在跟进；若必须在 26.x，26.2 比 26.3 稳） | 用户已给全 |
-| 9 | 资源包（pack 任务，v0.7） | 目标 MC 版本；**包类型**（模型 / CIT / 纹理 / GUI / 字体 / 语言 / 音频 / 全功能）；**客户端前端**（OptiFine / citresewn fork / 纯原版——决定条件通道时代）；是否分版（1.7.10~26.3 多版本）；服务端侧（MMOItems 等自定义物品、是否需要服务端改名） | 按用户实际客户端；**CIT 类包的前端上限是 26.2**（Modrinth 实测 cit-resewn-continuation / cit-resewn-fork 最高 26.2），纯原版包才可 26.3 | 用户已给全 |
+| 问题 | 为什么问 | 用户说“你决定”时的默认 |
+|---|---|---|
+| 目标 Minecraft 版本？ | 决定 Fabric Loader / Loom / Fabric API 坐标；26.3、26.4 是独立钉选线，26.5+ 是动态未验证线 | **26.4**（最新钉选线，Java 25） |
+| 客户端、服务端还是双端？ | 决定入口（`ClientModInitializer`）以及是否拆分 client 源集与 runClient | 双端（`environment: "*"`） |
+| 要实现什么功能与验收标准？ | 决定 Fabric API 模块、类结构与测试 | 只实现用户明确描述的最小功能 |
+| 需要哪些额外 Fabric API 模块或兼容模组？ | `fabric.mod.json` 的 depends 与 `gradle.properties` 的版本必须匹配 | 只用模板钉选的 Fabric API；不新增第三方依赖 |
+| 是否允许启动 runClient / runServer？ | 启动开发环境占内存并可能弹窗口，且需要真实运行证据 | 只跑 `build`，不启动游戏 |
+| 当前目录 / 已有工程 / 旧产物？ | 避免覆盖未提交改动、误用其他版本产物 | 用户或工具指定的新空目录（绝对路径） |
+| 是否有参考模型、贴图或 Blockbench 任务？ | 决定是否调用 `subagent_mc_modeler` 与本地 Blockbench MCP | 无；需要时再委派 |
 
-## 2. 默认值理由（回答"为什么这么选"）
+## 2. 版本与平台边界
 
-- **Paper + 1.21.x**：1.21.x 是 2026-08 大多数服务器的稳定主流线；Paper 兼容 Bukkit 插件；Folia 是例外（调度模型不同），所以核心必问。
-- **1.12.2 + 纯 Spigot（老线）**：1.12.2 是老线最大生态；混合服（Mohist/CatServer）行为差异大，先问再写。
-- **NeoForge/Fabric（现代 mod）**：Forge 现代线已让位 NeoForge；Fabric 用 mojmap（26.x 起官方映射）；加载器版本按用户环境，问"最新"即可。
-- **老线 mod 按时代钉选**：FG2/3/5 对应 wrapper 7.4.2/4.9/7.3.3 与 JDK8，错配直接构建失败——所以时代必问，不允许默认猜。
-- **26.3 不要默认**：26.3 是当前正式版（2026-09-15 发布），但 Paper 26.3 只有 `-alpha` 构建、NeoForge 26.3 只有 `-beta` 构建、CIT 前端最高只到 26.2（2026-09 对 repo.papermc.io / maven.neoforged.net / Modrinth 实测）——26.x 内要稳就用 26.2，跨线要稳仍是 1.21.x。
+| 输入 | 处理 |
+|---|---|
+| `fabric` + `26.3` 或 `26.4` | 使用钉选坐标；26.3 与 26.4 不得互相借坐标 |
+| `fabric` + `26.5` 或更高 | 走动态元数据解析，标记 **unverified**；需要时显式覆盖 Loom/Gradle/Loader/Fabric API 后真机构建 |
+| `fabric` + 低于 `26.3` 的版本（含 `26.2`、`1.21.x`、`1.20.x`） | 拒绝；说明最低版本为 26.3，不给出旧版本方案 |
+| Paper / Spigot / Forge / NeoForge / 混合服务端 | 拒绝；说明本 fork 只支持 Fabric，不生成或迁移到旧平台 |
 
-## 3. 必问项的硬前提（永远先定）
+动态线只有完成真实构建后才能改成“已验证”，不要在需求阶段承诺它一定能运行。
 
-1. **MC 版本** → 决定 era、API、pack_format、JDK。
-2. **平台/加载器** → 决定脚手架平台枚举（paper/fabric/forge/neoforge/spigot）。
-3. **核心（Bukkit 系）/ 混合端** → 决定调度模型（Folia）、事件行为（混合服侧漏）、NMS 可用性。
-4. **兼容对象** → 决定 softdepend/compileOnly 与参考文件选择。
+## 3. 硬前提（不要重复问）
+
+1. **平台恒为 Fabric**，不需要问加载器或服务端核心。
+2. **MC 版本必须 ≥26.3**；用户没有指定时默认 **26.4**。
+3. **Java 固定 25**；不由用户选择 8/17/21。
+4. **构建工具**是随模板生成的 Gradle wrapper，通过 `mc_gradle` 执行。
 
 ## 4. 问法规范
 
-- 一次调用 `ask_user_question`，问题数组 4–6 条；每条给 3–5 个选项，推荐项放第一并标 `(Recommended)`。
-- 版本问题给选项而不是开放输入（降低拼写错误：1.21 与 1.20.1 是不同 era）。
-- 用户消息中已出现的参数（哪怕不完整）不回问，只问缺的。
+- 一次调用 `ask_user_question`，把缺少的项放进同一问题数组；每项给 2–5 个选项，推荐项放第一并标 `(Recommended)`。
+- 只问缺失且影响实现的项；用户消息里已给出的版本、端别、功能不要重复问。
+- 版本问题只给 26.3 / 26.4 / 26.5+（动态 unverified）/ 其他（必须 ≥26.3）这类选项，不提供旧版本选项。
+- 用户说“随便 / 你决定 / 你来定”时使用上表默认值，并在回复开头说明选择及验证范围。
 
-## 5. 资源包任务补充（v0.7）
+## 5. 信息去向
 
-资源包任务与插件/mod 的提问重点不同，多问三项：
-
-1. **客户端前端**：OptiFine / citresewn（continuation fork）/ 纯原版——26.2 时代只有 citresewn fork 的 CIT 通道可用（lore 匹配已死，components 通道）；**26.3 上没有任何 CIT 前端可用**（Modrinth 实测 cit-resewn-continuation / cit-resewn-fork 最高 26.2，2026-09），所以 26.3 的 CIT 类需求不成立、只能降到 26.2；纯原版客户端则 CIT 类需求直接不成立。
-2. **包类型**：模型 / CIT / 纹理 / GUI / 字体 / 语言 / 音频——决定走哪份 pack 技能与校验规则域（minecraft-pack-core 按目录内容自动激活规则，但语义判断需要类型信息）。
-3. **服务端侧**：是否有 MMOItems 等自定义物品（影响 CIT 条件匹配与 damage/unbreakable 判断）、是否需要服务端改名（custom_name/item_name 是字面文本，资源包翻译不了——见 minecraft-pack-lang）。
-
-其他沿用通用规则：目标 MC 版本必问（决定 pack_format 与格式断代——**具体 pack_format 数值矩阵以 minecraft-pack-core 技能的 references 为准，本表不重复维护**，避免两处漂移）、分版需求（1.7.10~26.3 全时代还是单版本）、pack.config.json 的 names/syncGroups 是否需要预填。详情交叉引用：minecraft-pack-core（结构/矩阵）、minecraft-pack-cit（条件通道）、minecraft-pack-lang（服务端边界）。
+核对结果写入 `<project>/PLAN.md`，供 B/C/D 和模型师作为唯一任务依据：目标版本、端别、功能接口与验收、可写文件（write_scopes）、是否允许启动游戏、是否存在 Blockbench 任务。模型任务写清参考、预算、导出格式，以及是否允许改动当前 Blockbench 工程。

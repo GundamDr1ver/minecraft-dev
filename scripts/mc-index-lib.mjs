@@ -280,7 +280,7 @@ export function renderIndex(options) {
       (mapping === 'official'
         ? ''
         : `⚠️ 该工件使用 \`${mapping}\` 命名（MC 类型可能显示为 \`func_/class_\` 形式），签名里的类型名不可直接照抄。`) +
-      '拿不准或索引未覆盖时，退回 `references/api/` 与官方文档，**禁止凭记忆写签名**。',
+      '拿不准或索引未覆盖时，查官方 Fabric 文档或反编译核对，**禁止凭记忆写签名**。',
     '',
     ...(truncated ? [`TRUNCATED: kept ${classes.size}/${totalClasses} classes`, ''] : []),
   ]

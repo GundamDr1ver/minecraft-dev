@@ -27,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const REPO = fileURLToPath(new URL('../', import.meta.url))
 const RETIRED_KEYS = ['persona', 'toolFilter', 'backgroundMode', 'enableRunInBackground']
-const HOST_ROWS = ['subagent-mc-plan', 'subagent-mc-skeleton', 'subagent-mc-content', 'subagent-mc-verify']
+const HOST_ROWS = ['subagent-mc-plan', 'subagent-mc-skeleton', 'subagent-mc-content', 'subagent-mc-verify', 'subagent-mc-modeler']
 
 const patch = (await readFile(`${REPO}cordis.patch.yml`, 'utf8')).replace(/\r\n/g, '\n')
 const { rolePresets, ROLE_PRESET_IDS, ROLE_TOOL_NAMES } = await import(pathToFileURL(`${REPO}preset/roles.js`).href)
@@ -69,9 +69,9 @@ test('the four host rows use only the 0.2.1 tool-subagent config keys', () => {
   }
 })
 
-test('each host row points at a registered role preset and a distinct tool name', () => {
+test('the four role host rows point at registered role presets and distinct tool names', () => {
   const seen = new Set()
-  HOST_ROWS.forEach((rowId, index) => {
+  HOST_ROWS.slice(0, 4).forEach((rowId, index) => {
     const config = hostRow(rowId)
     assert.equal(config.agentPreset, ROLE_PRESET_IDS[index], `${rowId} must select ${ROLE_PRESET_IDS[index]}`)
     assert.equal(config.toolName, ROLE_TOOL_NAMES[index], `${rowId} must register ${ROLE_TOOL_NAMES[index]}`)
@@ -79,6 +79,14 @@ test('each host row points at a registered role preset and a distinct tool name'
     seen.add(config.toolName)
   })
   assert.equal(ROLE_PRESET_IDS.length, 4, 'the team is four roles')
+})
+
+test('the modeler host row selects the hidden mc-modeler preset', () => {
+  const config = hostRow('subagent-mc-modeler')
+  assert.equal(config.agentPreset, 'mc-modeler')
+  assert.equal(config.toolName, 'subagent_mc_modeler')
+  assert.equal(config.provider, 'spawn')
+  assert.equal(config.maxDepth, '1')
 })
 
 test('no retired tool-subagent key survives in the host patch or the presets', async () => {
@@ -125,10 +133,14 @@ test('role personas describe the 0.2.1 asynchronous delegation contract', () => 
   }
 })
 
-test('the role presets are registered with the two user-facing ones', async () => {
+test('the fork registers the commander, the hidden legacy presets, four roles and the modeler', async () => {
   // preset.js imports @deepseek-ai/*, so it cannot be imported by the dependency-free
   // test run; assert the wiring textually instead (the parity tests cover the rest).
   const registry = await readFile(`${REPO}preset.js`, 'utf8')
   assert.match(registry, /import \{ rolePresets \} from '\.\/preset\/roles\.js'/)
-  assert.match(registry, /PRESET_DEFINITIONS = \[minecraftPreset, minecraftArchitectPreset, \.\.\.rolePresets\]/)
+  assert.match(registry, /PRESET_DEFINITIONS = \[/)
+  assert.match(registry, /buildCommanderPreset\(\)/)
+  assert.match(registry, /replacePersona\(minecraftPreset, LEGACY_HIDDEN_PERSONA\)/)
+  assert.match(registry, /\.\.\.rolePresets\.map\(preset => prependBoundary\(preset, HIDDEN_BOUNDARY\)\)/)
+  assert.match(registry, /buildModelerPreset\(\)/)
 })

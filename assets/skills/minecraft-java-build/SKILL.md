@@ -1,103 +1,78 @@
-# Minecraft Java 构建知识（minecraft-java-build）
+# Minecraft Java 构建知识 · Fabric 26.3+ 版（minecraft-java-build）
 
-> 前置：任何 Minecraft 项目的构建、Gradle、Java 版本问题，先加载本技能，再配合对应平台技能（minecraft-paper-plugin / minecraft-fabric-mod / minecraft-forge-mod / minecraft-neoforge-mod）使用。
-> 核对日期：2026-09（26.3 上线复核：Java 仍为 25、Paper 26.3 仅 `-alpha`、NeoForge 26.3 仅 `-beta`、Fabric 26.3 loader 0.19.5 / loom 1.17.21 / Fabric API `0.161.0+26.3`；paper/fabric/neoforge 的 26.3 模板均已真机构建通过）。版本信息随生态更新，遇到表外版本先查官方源。
+> 本 fork **只支持 Fabric、Minecraft 26.3+**。本技能只覆盖 Java 25 / Gradle / Fabric Loom 的这条线；其他平台和旧版本不在支持范围内。平台细节加载 `minecraft-fabric-mod`。
 
 ## 0. 总原则
 
-1. 构建问题先查本文件的时代表，再动手；版本/JDK 配对错误是 MC 构建第一大坑。
-2. 优先使用项目自带的 gradle wrapper（`gradlew` / `gradlew.bat`），不要假设机器上有 gradle。
-3. 现代线（MC 1.18.2+）用 foojay toolchain 自动下载 JDK；老线（1.7.10/1.12.2）必须手动装 Java 8 并设 `JAVA_HOME`。
+1. 先确认 **Minecraft 版本、Loom 世代、Gradle 版本、Java 版本** 四者配对，再改构建脚本。
+2. 永远用项目自带的 Gradle wrapper（`gradlew` / `gradlew.bat`）；机器上的 `gradle` 版本不代表项目版本。
+3. 目标 Java 编译级别用 `java.toolchain`（不是只在 `sourceCompatibility` 里写数字）；缺 JDK 由 foojay 自动 provision。
+4. 最新线（26.5+）是**动态未验证**的；构建通过之前不得写成“已支持”。
 
-## 1. 版本时代表（MC 1.7.10 ~ 26.x）
+## 1. 配对表（26.3 / 26.4 已真机构建验证）
 
-| MC 版本 | Java 编译级别 | Gradle 运行版本 | 服务端插件 | 模组 |
-|---|---|---|---|---|
-| 1.7.10 | 8 | 官方历史 2.x~3.x；v0.2 模板现役 7.4.2（anatawa12 ForgeGradle fork） | Spigot/Bukkit；Cauldron/KCauldron（Forge+Bukkit 混合服） | Forge（FG1.2 fork + MCP 映射）；无 Fabric/NeoForge |
-| 1.12.2 | 8 | 4.9（ForgeGradle 3/4 时代） | Spigot/Bukkit；Paper（1.8.8 起） | Forge（FG3/4 + MCP） |
-| 1.16.5 | 8~16 | 7.3.3（MDK 钉选，v0.2 模板） | Paper/Spigot | Forge（FG5）、Fabric |
-| 1.18.2 ~ 1.20.4 | 17 | 7.6+ | Paper/Spigot | Forge（1.20.1 止）、Fabric、NeoForge（1.20.1 起） |
-| 1.20.5 ~ 1.21.x | 21 | 8.5+ | Paper/Spigot（稳定主流线） | Fabric、NeoForge |
-| 26.4（**当前 26.x**，2026-12-08 发布） | 25 | 9.8+（Fabric 模板钉 9.8.0） | Paper 尚未钉选（最新 `26.4.build.53-alpha`） | Fabric 已支持并实测构建通过（loader 0.20.1 / **loom 1.19.7** / Fabric API `0.169.2+26.4`）；NeoForge **仅 `-beta`**（26.4.0.0-beta），未钉选 |
-| 26.3（2026-09-15 发布） | 25 | 8.14+（模组模板钉 9.2.1/9.5.1） | Paper **仅 `-alpha` 构建**（最新 `26.3.build.35-alpha`，无 `-stable`） | Fabric 已支持并实测构建通过（loader 0.19.5 / **loom 1.17.21** / Fabric API `0.161.0+26.3`）；NeoForge **仅 `-beta`**（26.3.0.12-beta），实测构建通过 |
-| 26.2（"Chaos Cubed"，2026-06 发布，26.x 前一线） | 25 | 8.14+（模组模板钉 9.2.1/9.5.1） | Paper 已支持（`-stable`，最新 `26.2.build.128-stable`） | Fabric 已支持（模板钉 loader 0.19.3 / loom 1.17.19 / Fabric API `0.157.0+26.2`）；NeoForge 已有非 beta 构建（最新 26.2.0.88，模板钉 26.2.0.59） |
+| MC | 编译/运行 Java | Gradle wrapper | fabric-loom | fabric-loader | fabric-api |
+|---|---|---|---|---|---|
+| 26.3 | 25 | 9.5.1 | 1.17.21 | 0.19.5 | `0.161.0+26.3` |
+| 26.4 | 25 | 9.8.0 | 1.19.7 | 0.20.1 | `0.169.2+26.4` |
 
-补充：
-- 1.20.5 是 Java 21 分界点（官方把运行要求从 17 升到 21）；26.x（26.1 / 26.2 / 26.3 / 26.4）要求 Java 25——**26.4 未升 Java**（客户端 jar `version.json`：`java_component: java-runtime-epsilon`、`java_version: 25`，2026-12 复核）。
-- 版本号从 26.x 起改为「年.次.修订」格式。
-- Gradle 与 JDK 配对：Java 25 需 Gradle ≥ 8.14；Java 21 需 ≥ 8.5；Java 17 需 ≥ 7.3。老线（Gradle 2~4.x）只能跑在 Java 8 上，用现代 JDK 启动会直接失败。**Fabric 26.4 例外**：loom 1.19.7 要求 Gradle ≥ 9.8，并且 Gradle 自身必须跑在 Java 25 上（用 JDK 21 启动 Gradle 会直接拒绝）。
-- 生态普遍滞后原版：1.21.x 仍是 2026 年大多数服务器的稳定选择。**26.4 已于 2026-12-08 发布，但生态没跟上：Paper 26.4 只有 `-alpha` 构建、NeoForge 26.4 只有 `-beta` 构建**（2026-12 对 repo.papermc.io / maven.neoforged.net metadata 实测）；Fabric 26.4 已 stable 且套件实测构建通过。要在 26.x 上做生产项目，26.2 或 1.21.x 更稳。
-- 26.4 已发布（2026-12-08）；下一快照线以 meta.fabricmc.net / Mojang piston-meta 为准。
+- Minecraft 26.x（包括 26.3、26.4）要求 **Java 25**。
+- 26.3 保持 Loom 1.17.x 是为了不强制用 Java 25 启动 Gradle JVM。
+- **26.4 必须 Loom 1.19.7 + Gradle 9.8.0 + 用 Java 25 启动 Gradle**。Loom 1.17/1.18 在 26.4 setup 期报 `NumberFormatException: "3-mojang"`；Gradle 9.8 本身要求 JVM 25。可用 `JAVA_HOME` 或 `org.gradle.java.home` 指定。
+- 26.5+：`mc_scaffold` 从 `meta.fabricmc.net` / Modrinth 解析 Loader 与 Fabric API，继承 26.4+ 的 Loom/Gradle 并标 **unverified**。需要新世代工具链时，显式传 `loomVersion` / `gradleVersion` / `loaderVersion` / `fabricApiVersion`，然后跑真实构建。不要从 26.3 的坐标“借”给 26.5。
 
 ## 2. Gradle wrapper
 
-- wrapper 由四个文件组成：`gradlew`（shell）、`gradlew.bat`（Windows）、`gradle/wrapper/gradle-wrapper.jar`、`gradle/wrapper/gradle-wrapper.properties`。缺任何一个都无法构建。
-- `gradle-wrapper.properties` 的 `distributionUrl` 决定下载哪个 Gradle 发行版（services.gradle.org 有全部旧版本）。
-- 已有 Gradle 时用 `gradle wrapper --gradle-version X` 重新生成/升级 wrapper。
-- Windows 下调用 `.bat` 必须经 cmd：`cmd /c "gradlew.bat build"`；带空格路径要正确引号。
-- wrapper jar 本身时代无关；时代差异全部体现在 `distributionUrl` 与 build 脚本里。
+- 四件套缺一不可：`gradlew`、`gradlew.bat`、`gradle/wrapper/gradle-wrapper.jar`、`gradle/wrapper/gradle-wrapper.properties`。
+- `gradle-wrapper.properties` 的 `distributionUrl` 决定 Gradle 版本（`gradle-9.5.1-bin.zip` / `gradle-9.8.0-bin.zip`）。
+- 需要升级：`mc_scaffold` 重建项目或运行 `gradle wrapper --gradle-version X`；不要只改 `build.gradle` 的 plugin 版本。
+- Windows 用 `gradlew.bat build`；带空格的路径正确加引号。
 
-## 3. JDK 策略
+## 3. JDK / toolchain 策略
 
-### 现代线（1.18.2+）：foojay toolchain 自动下载
+- 26.3+ 的模板用 Gradle `java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }`，配合 settings.gradle 的 foojay 约定；缺 JDK 时首次构建自动下载。
+- `JAVA_HOME` 只决定运行 Gradle 的 JVM，和 `java.toolchain` 的编译 JDK 是两件事。26.4 的 Gradle 必须是 Java 25；26.3 的 Gradle 可以较旧，但编译仍要 Java 25。
+- 常见报错：`Unsupported class file major version` → Gradle/JDK 不配对；`Could not find Java 25` / `No matching toolchains` → foojay 未配置或网络失败；`invalid source release: 25` → 用了旧 JDK/旧编译配置。
 
-`settings.gradle.kts` 里加：
+## 4. 依赖仓库（Fabric 需要的最小集合）
 
-```kotlin
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "0.9.0"
-}
-```
-
-配合 `build.gradle.kts` 的 toolchain 声明，缺 JDK 时 Gradle 自动下载（首次需联网）。`JAVA_HOME` 只决定运行 Gradle 的 JVM，toolchain 决定编译级别——两者可不同。
-
-### 老线（1.7.10 / 1.12.2）：手动装 Java 8
-
-- 必须安装 JDK 8，并把 `JAVA_HOME` 指向它后运行老 wrapper；现代 JDK 跑不动 Gradle 2~4.x。
-- 多 JDK 共存：按项目切换 `JAVA_HOME`（或使用 JDK 管理工具）。给用户指引时先检查 `java -version` 和 `JAVA_HOME`。
-- 编译级别用 `sourceCompatibility`/`targetCompatibility` 直接写 1.8（老 Gradle 没有 toolchain 概念）。
-
-## 4. 依赖仓库清单
-
-| 用途 | 仓库 URL |
+| 用途 | URL |
 |---|---|
-| Paper/Paper 家族 | `https://repo.papermc.io/repository/maven-public/` |
-| Fabric | `https://maven.fabricmc.net/` |
-| NeoForge | `https://maven.neoforged.net/releases/net/neoforged/neoforge/`（Gradle 的 `maven { url ... }` 写到它的父路径 `…/releases` 即可；裸路径直接访问会 404） |
-| Spigot 老线 API | `https://hub.spigotmc.org/nexus/content/repositories/snapshots/`（`org.spigotmc:spigot-api:1.7.10-R0.1-SNAPSHOT` 式坐标） |
-| 通用 | `https://maven.minecraftforge.net/`（老 Forge）、`mavenCentral()`、`gradlePluginPortal()` |
-| CurseForge 模组 jar | `https://cursemaven.com`（坐标 `curse.maven:<slug>-<projectId>:<fileId>`） |
-| Modrinth 模组 jar | `https://api.modrinth.com/maven`（坐标 `maven.modrinth:<slug>:<version>`） |
+| Fabric Maven（Loom / Loader） | `https://maven.fabricmc.net/` |
+| 通用 | `mavenCentral()`、`gradlePluginPortal()` |
+| Modrinth Maven（可选第三方模组） | `https://api.modrinth.com/maven`（`maven.modrinth:<slug>:<version>`） |
+
+不要在 26.x build.gradle 里添加 Paper/NeoForge/Forge 仓库或 mappings 块。随包模板的 `settings.gradle` 已有 Fabric Maven；不要把 Maven Central 换成没有 Fabric 工件的镜像。
 
 ## 5. 常用任务
 
-| 任务 | 说明 |
+`mc_gradle` 跑任务（不要绕过它手拼 gradlew）；常用 task：
+
+| 任务 | 用途 |
 |---|---|
-| `gradlew build` | 构建产物 jar（插件在 `build/libs/`，模组同名目录） |
-| `gradlew clean build` | 全量重建 |
-| `gradlew runServer` / `runClient` | 模组开发环境直接启动测试客户端/服务端（loom/moddev/MDK 提供） |
-| `gradlew runData` | 数据生成（现代 Forge/NeoForge） |
-| `gradlew tasks` | 列出可用任务 |
-| `gradlew build --offline` | 离线构建（依赖已缓存时） |
-| `gradlew build -x test` | 跳过测试 |
-| `gradlew --stop` | 停止 daemon |
+| `build` / `clean build` | 构建 jar；`build/libs/<name>-0.1.0.jar` |
+| `runClient` / `runServer` | Loom 开发环境启动客户端/服务端 |
+| `runData` | Fabric 数据生成（配置了 data generation 入口时） |
+| `test` | 项目测试 |
+| `tasks` | 列出可用任务 |
+| `--offline` | 依赖已缓存时的离线构建 |
+| `--stop` | 停掉 Gradle daemon |
 
-## 6. 常见坑
+## 6. 常见坑与排查
 
-1. **Gradle/JDK 配对错误**（最常见）：报 `Unsupported class file major version` 或 daemon 启动失败 → 查第 1 节表格换 JDK/wrapper 版本。
-2. **首次构建慢**：下载 Gradle 发行版 + JDK toolchain + 依赖，5~15 分钟正常，不是卡死；给用户设足够超时。
-3. **daemon 内存不足**：`gradle.properties` 里 `org.gradle.jvmargs=-Xmx2G`。
-4. **Windows 路径带空格**：`.bat` 必须经 cmd 且整条命令正确引号。
-5. **依赖找不到**：仓库没配齐（第 4 节逐个核对）；SNAPSHOT 依赖旧坐标可能已下线，改用官方模板的坐标。
-6. **`JAVA_HOME` 指向错误 JDK**：多 JDK 机器上最常见，`java -version` 与编译级别对不上时报错。
-7. **代理/镜像**：国内网络下载慢可用 Gradle 镜像（如阿里云 mirror）替换 repository URL，但注意镜像不全。
-8. **网络相关报错**（`UnknownHostException` / `Could not resolve` / `Connection reset` / `Connect timed out`）：先跑 `mc_network diagnose` 判断是 DNS 缓存没刷新（`dns-stale`，先 flush DNS）、TCP 被拦（`tcp-blocked`，要代理）、还是只有构建依赖被墙（`mc_network init <项目>` 后用 `mc_gradle mirrors=true`）。镜像只替换 Maven Central 与 Gradle 插件门户，Paper/Fabric/NeoForge/Forge 的官方仓库不要镜像——镜像里没有这些 artifact。
+1. **把 1.x 的 `modImplementation`、`mappings`、`fabric-loom-remap` 抄进 26.x**：26.x 用 `net.fabricmc.fabric-loom` + 普通 `implementation`，没有 mappings 行。
+2. **改错版本组合**：26.4 用 Loom 1.17 会在 setup 失败；26.3 不需要 Gradle 9.8/Java 25 的 daemon。按第 1 节整行配对。
+3. **Gradle JVM 不是 Java 25**：26.4 的 Gradle 9.8 会直接拒绝；查 `JAVA_HOME`，必要时在 `gradle.properties` 里设 `org.gradle.java.home`。
+4. **`fabric.mod.json` 中仍是 `${version}`**：确认 `processResources` 有 `expand "version": version`。
+5. **缺少 `fabric-api` 依赖**：检查 `gradle.properties` 的 `fabric_api_version` 与 `build.gradle` 的 `implementation "net.fabricmc.fabric-api:fabric-api:…"`。
+6. **Java 25 缺少工具链**：确认 settings.gradle 有 `org.gradle.toolchains.foojay-resolver-convention`，并检查 foojay 的网络连通性。
+7. **网络报错**（`UnknownHostException` / `Could not resolve` / `Connection reset` / `Connection timed out`）：先 `mc_network` 诊断；镜像只能替换 Maven Central 与 Gradle 插件门户，不能替换 Fabric 官方仓库。诊断后用 `mc_gradle mirrors=true`，不要直接写死镜像地址。
+8. **首次构建慢**：下载 Gradle 发行版 + JDK 25 + Minecraft/Fabric 依赖，数分钟到十几分钟正常；用 `mc_gradle` 的 timeout 参数，不要中途反复重启。
+9. **daemon 内存**：`gradle.properties` 可设 `org.gradle.jvmargs=-Xmx2G`（模板为 `-Xmx1G`）。
+10. **不要同时跑多个会写同一项目 build 的任务**；分段/并行任务要各自写清文件所有权（见 `minecraft-swarm`）。
 
-## 7. Multi-loader 项目（进阶）
+## 7. 开工前核对
 
-同时支持多 loader（Fabric+Forge/NeoForge）的常见结构：`common` 子项目放共享代码，各 loader 子项目依赖 common 并各自提供入口。1.20.1+ 可用 Architectury 或手写多模块 Gradle 结构；老版本（1.12.2）一般按 loader 拆独立项目。需要时再深入，不默认使用。
-
-## 8. 开工前核对（intake）
-
-- 必问：**平台 + MC 版本**（决定 JDK/wrapper 配对）、是否老线（JDK8 + JAVA_HOME）、spigot 1.7.10 的 vendored jar 是否就位。
-- 默认：按第 1 节版本时代表钉选；用户信息不足先批量提问（minecraft-intake），禁止猜着开工。
+- 必问：MC 版本（**必须 >= 26.3**）、客户端/服务端/双端、是否需要运行验证；平台固定为 Fabric，不必再问。
+- 用户说“你决定”：默认 **Fabric 26.4 + Java 25**（最新已钉选线）。
+- 遇到矩阵外版本：先说明将通过动态元数据解析并标 unverified；构建成功前不能宣称已验证。

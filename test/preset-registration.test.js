@@ -3,34 +3,39 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { hasPresetRegistry, registerPresetDefinitions } from '../lib/preset-register.js'
+import { filterPresetRoster, installPresetVisibilityFilter } from '../lib/preset-visibility.js'
+import { buildCommanderPreset, COMMANDER_PRESET_NAME, HIDDEN_BOUNDARY } from '../preset/mcdev-commander.js'
+import { buildModelerPreset } from '../preset/mc-modeler.js'
+import { replacePersona, prependBoundary, hasBoundary } from '../preset/persona.js'
 import { minecraftPreset } from '../preset/minecraft/rows.js'
 import { minecraftArchitectPreset } from '../preset/minecraft-architect/rows.js'
+import { rolePresets } from '../preset/roles.js'
 
 /**
- * The dual-model switch: dsh 0.1.5/0.1.6 scans preset DIRECTORIES, dsh 0.1.7+
- * takes preset DECLARATIONS through `agentPresets.register()`. The plugin must
- * pick the right form from what the host offers, and must not fall back to the
- * file copy when the registry accepted the declarations.
- *
- * `lib/preset-register.js` holds that decision and imports nothing from dsh, so
- * it is exercised here with fakes; `preset.js` is only the adapter, and its
- * wiring is asserted textually (the real load path is covered by installing the
- * package into a profile of each dsh line).
+ * The fork's roster: one visible commander and seven hidden resident presets
+ * (legacy minecraft + architect, four team roles, the Blockbench modeler).
+ * DSH 0.3 has no `hidden` flag, so visibility is a reversible roster filter.
  */
 
-const DEFINITIONS = [minecraftPreset, minecraftArchitectPreset]
+const LEGACY_BOUNDARY = `${HIDDEN_BOUNDARY}\n\nlegacy hidden boundary`
+const DEFINITIONS = [
+  buildCommanderPreset(),
+  replacePersona(minecraftPreset, LEGACY_BOUNDARY),
+  replacePersona(minecraftArchitectPreset, LEGACY_BOUNDARY),
+  ...rolePresets.map(preset => prependBoundary(preset, HIDDEN_BOUNDARY)),
+  buildModelerPreset(),
+]
+const HIDDEN_IDS = DEFINITIONS.slice(1).map(definition => definition.id)
 
-/** A recording logger. */
 function logger() {
   const lines = []
   return { lines, info: (m) => lines.push(`info: ${m}`), warn: (m) => lines.push(`warn: ${m}`) }
 }
 
-test('only a registry exposing register() counts as the 0.1.7 host', () => {
+test('only a registry exposing register() counts as the 0.3 host', () => {
   assert.equal(hasPresetRegistry(undefined), false)
   assert.equal(hasPresetRegistry(null), false)
   assert.equal(hasPresetRegistry({}), false)
-  // 0.1.5 publishes a preset service too — with mount/list/authoring, no register.
   assert.equal(hasPresetRegistry({ list: () => [], mount: () => {}, readDocument: () => {} }), false)
   assert.equal(hasPresetRegistry({ register: () => {} }), true)
 })
@@ -46,22 +51,22 @@ test('registerPresetDefinitions declares every preset in order and owns each one
     logger: log,
   })
   assert.equal(taken, true)
-  assert.deepEqual(registered.map(d => d.id), ['minecraft', 'minecraft-architect'])
-  assert.equal(registered[0].plugins.length, 18)
-  assert.equal(registered[1].plugins.length, 19)
-  assert.equal(effects.length, 2, 'each declaration must be handed to ctx.effect so unload withdraws it')
-  assert.equal(log.lines.length, 2)
-  assert.match(log.lines[0], /registered agent preset 'minecraft' \(18 rows\)/)
-  assert.match(log.lines[1], /registered agent preset 'minecraft-architect' \(19 rows\)/)
+  assert.deepEqual(registered.map(d => d.id), DEFINITIONS.map(d => d.id))
+  assert.equal(registered.length, 8)
+  assert.equal(effects.length, 8, 'each declaration must be handed to ctx.effect so unload withdraws it')
+  assert.equal(log.lines.length, 8)
+  for (const definition of DEFINITIONS) {
+    assert.match(log.lines.find(line => line.includes(`'${definition.id}'`)), new RegExp(`registered agent preset '${definition.id}' \\(\\d+ rows\\)`))
+  }
 })
 
-test('a register() that throws is reported, and the other preset still loads', () => {
+test('a register() that throws is reported, and the other presets still load', () => {
   const log = logger()
   const registered = []
   const taken = registerPresetDefinitions({
     registry: {
       register: (definition) => {
-        if (definition.id === 'minecraft') throw new Error('duplicate preset id')
+        if (definition.id === 'mcdev-commander') throw new Error('duplicate preset id')
         registered.push(definition.id)
         return Promise.resolve(() => {})
       },
@@ -71,7 +76,8 @@ test('a register() that throws is reported, and the other preset still loads', (
     logger: log,
   })
   assert.equal(taken, true)
-  assert.deepEqual(registered, ['minecraft-architect'])
+  assert.equal(registered.length, 7)
+  assert.equal(registered.includes('mcdev-commander'), false)
   assert.equal(log.lines.filter(l => l.startsWith('warn:')).length, 1)
   assert.match(log.lines[0], /duplicate preset id/)
 })
@@ -86,23 +92,54 @@ test('without a registry the caller is told to fall back, and nothing is declare
       effect: () => { effects += 1 },
       logger: log,
     })
-    assert.equal(taken, false, `registry ${JSON.stringify(registry)} must not count as 0.1.7`)
+    assert.equal(taken, false)
   }
   assert.equal(effects, 0)
   assert.equal(log.lines.length, 0)
 })
 
-test('preset.js wires the registry path before the directory fallback', async () => {
+test('the fork has exactly one visible preset and seven hidden resident presets', () => {
+  assert.equal(DEFINITIONS.length, 8)
+  const commander = DEFINITIONS[0]
+  assert.equal(commander.id, 'mcdev-commander')
+  assert.equal(commander.name, COMMANDER_PRESET_NAME)
+  assert.equal(COMMANDER_PRESET_NAME, 'mcdev-指挥官')
+  const ids = new Set(DEFINITIONS.map(d => d.id))
+  assert.equal(ids.size, 8, 'preset ids must stay unique')
+  assert.deepEqual([...ids].sort(), ['mc-content', 'mc-modeler', 'mc-plan', 'mc-skeleton', 'mc-verify', 'mcdev-commander', 'minecraft', 'minecraft-architect'])
+  for (const definition of DEFINITIONS.slice(1)) {
+    assert.ok(hasBoundary(definition, definition.id === 'mc-modeler' ? HIDDEN_BOUNDARY : definition.id.startsWith('mc-') && !['mc-modeler'].includes(definition.id) ? HIDDEN_BOUNDARY : LEGACY_BOUNDARY))
+  }
+  assert.equal(hasBoundary(commander, HIDDEN_BOUNDARY), false, 'the commander is not a hidden helper')
+})
+
+test('the visibility filter strips only hidden ids and is reversible', async () => {
+  const roster = { revision: 7, presets: [{ id: 'mcdev-commander', name: 'mcdev-指挥官' }, { id: 'minecraft' }, { id: 'mc-plan' }, { id: 'some-other-plugin-preset' }] }
+  assert.deepEqual(filterPresetRoster(roster, HIDDEN_IDS), {
+    revision: 7, presets: [{ id: 'mcdev-commander', name: 'mcdev-指挥官' }, { id: 'some-other-plugin-preset' }],
+  })
+  assert.deepEqual(filterPresetRoster({ presets: roster.presets }, HIDDEN_IDS).presets.map(p => p.id), ['mcdev-commander', 'some-other-plugin-preset'])
+
+  let calls = 0
+  const registry = { async remoteExportList(...args) { calls += 1; assert.deepEqual(args, ['x']); return roster } }
+  const original = registry.remoteExportList
+  const dispose = installPresetVisibilityFilter(registry, { hiddenIds: HIDDEN_IDS })
+  assert.equal(registry.remoteExportList === original, false)
+  const filtered = await registry.remoteExportList('x')
+  assert.deepEqual(filtered.presets.map(p => p.id), ['mcdev-commander', 'some-other-plugin-preset'])
+  assert.equal(calls, 1)
+  dispose()
+  assert.equal(registry.remoteExportList, original, 'dispose restores the original method')
+  assert.equal((await registry.remoteExportList('x')).presets.length, 4)
+})
+
+test('preset.js wires registration, visibility and commander team automation without a directory fallback', async () => {
   const source = await readFile(fileURLToPath(new URL('../preset.js', import.meta.url)), 'utf8')
-  const declaredAt = source.indexOf('if (declared) return')
-  const copyAt = source.indexOf('ensurePresetInstalled({')
-  assert.ok(declaredAt > -1, 'preset.js must return before the file copy when the registry took the declarations')
-  assert.ok(copyAt > declaredAt, 'the directory install must stay the fallback path')
-  assert.ok(source.includes('registerPresetDefinitions('), 'preset.js must delegate the decision to lib/preset-register.js')
-  // The registry is a hard dependency on BOTH lines: 0.1.7's registry row
-  // initializes after third-party rows, so reading it without waiting saw
-  // `undefined` and silently wrote directories 0.1.7 never scans.
-  assert.match(source, /export const inject = \['agentPresets'\]/)
-  assert.ok(source.includes('registry: ctx.agentPresets'), 'preset.js must read the injected service, not ctx.get')
-  assert.equal(/registry:\s*ctx\.get\(/.test(source), false, 'ctx.get raced the registry and must not come back')
+  assert.match(source, /import \{ registerPresetDefinitions \} from '\.\/lib\/preset-register\.js'/)
+  assert.match(source, /registerPresetDefinitions\(\{/)
+  assert.match(source, /installPresetVisibilityFilter\(ctx\.agentPresets, \{ hiddenIds: HIDDEN_PRESET_IDS/)
+  assert.match(source, /installCommanderTeamAutomation\(teamCtx/)
+  assert.match(source, /ctx\.inject\(\['agentTeams', 'agents'\]/)
+  assert.match(source, /if \(!declared\) \{/)
+  assert.equal(/ensurePresetInstalled\(/.test(source), false, 'the pre-0.3 directory fallback must stay gone')
 })

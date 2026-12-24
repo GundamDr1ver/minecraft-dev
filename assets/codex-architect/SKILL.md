@@ -28,14 +28,14 @@
 
 ## 2. 流程
 
-1. **分析**：按 `minecraft-intake` 把 版本/平台/加载器/核心/兼容/部署 核对清楚；如果用户没说全，先一次性问全，别猜。把功能需求整理成一段 `goal`（要具体：命令名、事件、权限、数据存储方式）。
+1. **分析**：按 `minecraft-intake` 核对目标 Minecraft 版本（固定 Fabric，版本必须 ≥26.3，Java 25）和功能范围；如果用户没说全，先一次性问全，别猜。把功能需求整理成一段 `goal`（要具体：命令名、事件、权限、数据存储方式）。
 2. **让 Codex 做架构**：调用 `mc_codex`，参数：`projectDir`（项目绝对路径）、`goal`、`platform`、`minecraftVersion`（可选 `javaVersion`、`sandbox`、`model`、`mode`）。
    - 架构步骤建议显式 `model: "deepseek-v4-pro"`（Cherry 里架构用的是 Opus，这边同等强度只有 v4-pro）；不传就跟随用户 Codex 原生模型。
    - `sandbox` 默认 `workspace-write`——架构师要能写文件。
    - `mode` 默认 `app-server`（会话在 Codex 桌面版可见、可续聊，见第 6 节）；只有在 app-server 不可用或用户明确要求时才用 `exec`。
    - 追加一句：`args: ["-m", ...]` 不要自己拼，用 `model` 参数。
 3. **读交接物**：Codex 跑完后读两份东西——`<项目>/FILL-SPEC.md`（填充规范）和代码里的 `// [TODO: Agent B] ...` 标记。
-4. **填内容**：严格按 `references/coder-rules.md` 执行——只替换标记、不改签名/结构/接口；API 不确定就先加载对应平台技能（`minecraft-paper-plugin` / `minecraft-fabric-mod` / `minecraft-forge-mod` / `minecraft-neoforge-mod` / `minecraft-spigot-legacy`）及其 `references/api/*.md`。
+4. **填内容**：严格按 `references/coder-rules.md` 执行——只替换标记、不改签名/结构/接口；API 不确定就先加载 `minecraft-fabric-mod`，查 `references/api-index/26.3.md` / `26.4.md` 或官方 Fabric 文档，不使用旧平台技能或 1.x 教程。
 5. **验证**：用 `mc_gradle` 跑 `build`（有测试桩时跑 `test`），退出码必须 0；并确认项目里 `[TODO: Agent B]` 计数为 0、`FILL-SPEC.md` 的签名清单没被改动。
 6. **汇报**：平台/版本、Codex 命令与退出码、改动文件、填充了哪些标记、构建结果、剩余风险（含 `UNVERIFIED` 项）；失败则原样贴输出。
 

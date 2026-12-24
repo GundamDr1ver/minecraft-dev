@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { architectFacts, renderArchitectBrief } from '../lib/architect-brief.js'
-import { defaultJavaVersion, lineCoords, paperApiVersion, resolveLine } from '../lib/versions.js'
+import { defaultJavaVersion, lineCoords, resolveLine } from '../lib/versions.js'
 
 const SKILL_DIR = new URL('../assets/codex-architect/', import.meta.url)
 const read = (name) => readFile(fileURLToPath(new URL(name, SKILL_DIR)), 'utf8')
@@ -37,8 +37,10 @@ test('the architect skill bundle ships the skill body and both references', asyn
     '绝对不要修改方法签名',
     '只把 `// [TODO: Agent B] ...` 注释替换成实际代码',
     'mc_gradle',
-    'isOnline()',
-    'ConfigurationSection',
+    'Fabric 26.3+',
+    'minecraft-fabric-mod',
+    'references/api-index/26.3.md',
+    'FILL-SPEC.md',
     '标记计数为 0',
   ]) {
     assert.ok(coder.includes(required), `coder rules should mention: ${required}`)
@@ -66,10 +68,8 @@ test('the skill body carries the gate, the transparency rules and the delegation
 // ---------------------------------------------------------------------------
 
 const CASES = [
-  ['paper', '1.21.8'],
-  ['fabric', '1.20.1'],
-  ['forge', '1.7.10'],
-  ['neoforge', '26.2'],
+  ['fabric', '26.3'],
+  ['fabric', '26.4'],
 ]
 
 test('architectFacts mirrors the shipped version matrix mc_scaffold uses', () => {
@@ -81,31 +81,28 @@ test('architectFacts mirrors the shipped version matrix mc_scaffold uses', () =>
     assert.equal(facts.line, entry.line)
     assert.equal(facts.javaVersion, defaultJavaVersion(platform, version))
     assert.deepEqual(facts.coords, lineCoords(platform, version))
-    if (platform === 'paper') {
-      assert.equal(facts.apiCoord, `io.papermc.paper:paper-api:${paperApiVersion(entry.defaultMcVersion)}`)
-    } else {
-      assert.equal(facts.apiCoord, null)
-      assert.ok(Object.keys(facts.coords).length > 0, `${platform} should carry pinned coordinates`)
-    }
+    assert.equal(facts.apiCoord, null)
+    assert.ok(Object.keys(facts.coords).length > 0, `${platform} should carry pinned coordinates`)
   }
 })
 
-test('architectFacts honors an explicit javaVersion and rejects unknown lines', () => {
-  const forced = architectFacts({ platform: 'paper', minecraftVersion: '1.21.8', javaVersion: 17 })
-  assert.equal(forced.javaVersion, 17)
-  assert.throws(() => architectFacts({ platform: 'nope', minecraftVersion: '1.21.8' }), /unsupported platform/)
-  assert.throws(() => architectFacts({ platform: 'forge', minecraftVersion: '9.9.9' }), /no template/)
+test('architectFacts keeps Java 25 and Fabric 26.3+, and rejects anything else', () => {
+  assert.equal(architectFacts({ platform: 'fabric', minecraftVersion: '26.3', javaVersion: 25 }).javaVersion, 25)
+  assert.throws(() => architectFacts({ platform: 'fabric', minecraftVersion: '26.3', javaVersion: 17 }), /Minecraft 26\.3\+ Fabric mods use Java 25/)
+  assert.throws(() => architectFacts({ platform: 'nope', minecraftVersion: '26.3' }), /unsupported platform/)
+  assert.throws(() => architectFacts({ platform: 'forge', minecraftVersion: '9.9.9' }), /unsupported platform/)
+  assert.throws(() => architectFacts({ platform: 'fabric', minecraftVersion: '26.2' }), /only fabric and Minecraft 26\.3\+/)
 })
 
 test('renderArchitectBrief fills every token and refuses to leave one behind', () => {
-  const facts = architectFacts({ platform: 'paper', minecraftVersion: '1.21.8' })
+  const facts = architectFacts({ platform: 'fabric', minecraftVersion: '26.4' })
   const template = 'P={{PLATFORM}} L={{PLATFORM_LABEL}} V={{MC_VERSION}} LINE={{MC_LINE}} J={{JAVA}}\n'
     + 'API={{API_COORD}}\nCOORDS={{COORDS}}\nDIR={{PROJECT_DIR}}\nGOAL={{GOAL}}\n'
   const text = renderArchitectBrief({ template, facts, projectDir: 'C:\\work\\demo', goal: '加个 /spawn 命令' })
-  assert.match(text, /V=1\.21\.8/)
-  assert.match(text, /J=21/)
-  assert.match(text, /API=io\.papermc\.paper:paper-api:1\.21\.8-R0\.1-SNAPSHOT/)
-  assert.match(text, /COORDS=\(platform has no pinned coordinates\)/)
+  assert.match(text, /V=26\.4/)
+  assert.match(text, /J=25/)
+  assert.match(text, /API=.*loomVersion: 1\.19\.7/s)
+  assert.match(text, /COORDS=.*fabricApiVersion: 0\.169\.2\+26\.4/s)
   assert.match(text, /DIR=C:\\work\\demo/)
   assert.match(text, /GOAL=加个 \/spawn 命令/)
   assert.doesNotMatch(text, /\{\{[A-Z_]+\}\}/)

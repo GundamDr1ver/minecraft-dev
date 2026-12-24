@@ -22,40 +22,24 @@ const PROVIDER_NAME = 'minecraft-dev'
  */
 const SKILLS = [
   {
-    name: 'minecraft-java-build',
-    description: 'Java, Gradle, and toolchain knowledge for Minecraft projects spanning MC 1.7.10 to 26.x: JDK level per version (Java 8 for 1.7.10/1.12.2, 17 for 1.18-1.20.4, 21 for 1.20.5-1.21.x, 25 for 26.x), era-appropriate Gradle wrappers, foojay toolchain auto-provisioning, dependency repositories (PaperMC, Fabric, NeoForged, Spigot hub), common build tasks and troubleshooting. Use when a Minecraft project has build, Gradle, or Java version problems, or when planning build setup for any new Minecraft project.',
-  },
-  {
-    name: 'minecraft-paper-plugin',
-    description: 'Develop Paper/Spigot server plugins for Minecraft 1.20.x, 1.21.x and 26.x. Project setup with paper-api and shadow jar, plugin.yml fields, the JavaPlugin lifecycle, events, commands, permissions, config, scheduler, and the build/test/reload loop. Also notes the Paper family (Purpur, Pufferfish, Folia). Use when creating or extending a modern Paper/Spigot server plugin.',
-  },
-  {
     name: 'minecraft-fabric-mod',
-    description: 'Develop Fabric mods for Minecraft 1.20.1, 1.21.x and 26.x. Project setup with the fabric-loom Gradle plugin (loom 1.17.19, loader 0.19.3, Fabric API per version), fabric.mod.json entrypoints and depends blocks, official Mojang mappings, Mixin, client/common source sets, and the build/runClient/runServer loop. Use when creating or extending a Fabric mod, or fixing Fabric build, remap or dependency problems.',
+    description: 'Develop Fabric mods for Minecraft 26.3 and newer. Covers Fabric Loom, Loader and Fabric API versions for 26.3/26.4 and dynamically resolved newer lines, the official (non-obfuscated) 26.x names, fabric.mod.json metadata, entrypoints, events, commands, registries, Mixin and the build/runClient/runServer loop. Use when creating, extending or debugging a Fabric 26.3+ mod.',
   },
   {
-    name: 'minecraft-forge-mod',
-    description: 'Develop Forge mods across the four eras: 1.7.10 (ForgeGradle 1.2 fork, Gradle 7.4.2, MCP), 1.12.2 (ForgeGradle 3, Gradle 4.9, MCP snapshot 20171003), 1.16.5 (ForgeGradle 5, Gradle 7.3.3, official mappings), 1.20.1 (ForgeGradle 6, Gradle 8.8, mods.toml). Covers mcmod.info vs mods.toml metadata, @Mod lifecycle per era, reobfJar, JDK 8 requirement for old lines, runClient/runServer/runData. Use when creating or extending a Forge mod, or fixing era-specific Forge build problems.',
-  },
-  {
-    name: 'minecraft-neoforge-mod',
-    description: 'Develop NeoForge mods for 1.20.1, 1.21.x and 26.x (26.2 has non-beta builds; 26.3 is beta-only so far). Project setup with the net.neoforged.moddev Gradle plugin (2.0.147; legacyforge 2.0.91 for 1.20.1), NeoForm pipeline, neoforge.mods.toml mandatory fields, @Mod and event bus, DeferredRegister, data generation, runClient/runServer/runData, optional Parchment mappings. Use when creating or extending a NeoForge mod, or fixing moddev/NeoForm/mods.toml problems.',
-  },
-  {
-    name: 'minecraft-spigot-legacy',
-    description: 'Develop Spigot/Bukkit server plugins for legacy Minecraft 1.7.10 and 1.12.2: Java 8 build setup with spigot-api compileOnly (1.12.2 from the Spigot hub maven, 1.7.10 from a vendored server jar), plugin.yml fields without api-version, the JavaPlugin lifecycle, events, commands, permissions, config, and the build/copy-to-server/reload loop on old servers. Also covers Cauldron/KCauldron/Thermos hybrid servers (Forge mods + Bukkit plugins on one 1.7.10 server). Use when creating or extending a plugin for a 1.7.10 or 1.12.2 server.',
-  },
-  {
-    name: 'minecraft-major-mods',
-    description: 'Reference for addon development against major mods on the legacy lines: Thaumcraft, Tinkers Construct, Botania, Twilight Forest, Applied Energistics 2, Mekanism, IndustrialCraft 2, Thermal Expansion, Draconic Evolution and SlashBlade for Minecraft 1.7.10 and 1.12.2. Covers the general addon patterns: soft-dependency detection across Forge/Cauldron/Spigot, compileOnly optional dependencies, curse.maven and Modrinth maven coordinates per mod, and recipe/event integration hooks. Per-mod coordinates and API entry points live in references/api/mods-1.7.10.md and mods-1.12.2.md. Use when developing an addon for one of these mods.',
-  },
-  {
-    name: 'minecraft-swarm',
-    description: 'Sharded development for Minecraft projects with the mc_arbitrate engine: freeze a contract (interfaces, DTOs, thread model, event priorities, API allowlist from the bundled index), write per-shard briefs, implement shards in parallel, audit each shard with deterministic rules, merge dependencies/plugin.yml/lifecycle statements, then route compiler errors back to the responsible shard. Use when a Minecraft task spans three or more modules (commands + listeners + storage + GUI) and a single serial pass would drift or be too slow.',
+    name: 'minecraft-java-build',
+    description: 'Java 25, Gradle and Fabric Loom build knowledge for Minecraft 26.3+ Fabric mods: pinned 26.3/26.4 coordinates, Loom 1.17 vs 1.19 generations, Gradle wrappers, foojay toolchain provisioning, dependency repositories and common build failures. Use when a 26.3+ Fabric project has build, Gradle, Java or dependency-resolution problems.',
   },
   {
     name: 'minecraft-intake',
-    description: 'Task intake and requirement clarification for Minecraft development (v0.7): when the user asks to create a plugin, mod, or addon but left out critical details, this skill provides the question matrix — Minecraft version, platform / mod loader, server core (Paper family incl. Folia, hybrid cores KCauldron/Thermos/Mohist/CatServer on legacy lines), target mod/plugin compatibility (softdepend list), and deployment (single server vs BungeeCord/Velocity proxy). Rules: ask once in a batch via ask_user_question with (Recommended) options; never re-ask what the user already gave; when the user says "you decide", pick the era default (Paper + current stable line on modern, era-pinned stack on legacy) and state the choice. Use when a Minecraft task lacks version, platform, loader, or compatibility details.',
+    description: 'Task intake for this Fabric-only fork. Clarifies Minecraft version (26.3 floor), client/server/both environment, required Fabric API modules, Java 25 toolchain and delivery scope in one batch. Use when a Fabric mod request is missing critical details; never ask for platform again because only Fabric is supported.',
+  },
+  {
+    name: 'minecraft-swarm',
+    description: 'Sharded Fabric development with mc_arbitrate: freeze a contract (interfaces, DTOs, thread model, Fabric API allowlist), write per-shard briefs, implement shards in parallel, run static audits, merge fabric.mod.json declarations and Gradle dependencies, then route compiler errors back to the owning shard. Use when a Fabric task spans three or more modules.',
+  },
+  {
+    name: 'minecraft-blockbench-lowpoly',
+    description: 'Make low-poly Minecraft models with a local Blockbench MCP server: discover capabilities and project UUIDs, plan component/face budgets, build with rotating cuboids and continuous surfaces, paint 16-64 px textures and UVs, use shared transforms for animation, audit geometry and export/validate for a Fabric mod. Use when a task needs a Blockbench low-poly item, block, entity or props.',
   },
 ]
 

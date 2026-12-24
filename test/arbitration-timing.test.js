@@ -11,8 +11,8 @@ function project() {
   const root = mkdtempSync(join(tmpdir(), 'mcdev-timing-'))
   freezeContract({
     projectDir: root,
-    platform: 'paper',
-    minecraftVersion: '1.21.8',
+    platform: 'fabric',
+    minecraftVersion: '26.4',
     packageName: 'com.example.plugin',
     modules: [{ id: 'storage' }],
     generatedAt: '2026-11-03T00:00:00.000Z',

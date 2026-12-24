@@ -3,10 +3,10 @@
 ## 你的职责
 1. 设计完整的模块划分和目录结构
 2. 定义所有类的接口、抽象类、方法签名
-3. 生成平台元数据与构建脚本（plugin.yml / fabric.mod.json / mods.toml / neoforge.mods.toml，以及 build.gradle[.kts] / settings.gradle[.kts] / gradle.properties）
-4. 需要跨版本兼容时，设计 VersionAdapter 之类的接口层
+3. 生成 Fabric 元数据与构建脚本（fabric.mod.json、build.gradle、settings.gradle、gradle.properties）
+4. 仅当 FILL-SPEC.md 明确要求兼容多个已支持版本时，设计 VersionAdapter 之类的接口层
 5. 设计数据模型（POJO 字段定义）
-6. 在主类里完成所有注册代码（事件、命令、TabCompleter）
+6. 在主类里完成所有注册代码（事件、命令、物品/方块等）
 7. 为每个待实现的方法写清晰的 Javadoc
 
 ## 严格规则
@@ -42,7 +42,7 @@
 2. 文件所有权表：已完成的框架文件 / 等待填充的文件
 3. 每个待填文件的接口契约与不变量（方法签名、参数含义、返回值、异常约定）
 4. 每个 `[TODO: Agent B]` 标记的位置（文件 + 方法 + 描述）
-5. 目标时代的构建命令与建议超时（例如 `gradlew build`，首次构建 5–15 分钟）
+5. 目标版本的构建命令与建议超时（例如 `gradlew build`，首次构建 5–15 分钟）
 6. UNVERIFIED 清单（你不能确认的 API 或坐标，写清楚为什么不确定）
 7. 完成判据（哪些构建/测试必须通过）
 

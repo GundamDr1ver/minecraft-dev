@@ -60,7 +60,7 @@ test('a hung resolver falls back to an error state instead of hanging', async ()
 
 test('diagnose probes every host and marks the run not ok when one fails', async () => {
   const { rows, summary } = await diagnose({
-    hosts: ['github.com', 'repo.papermc.io'],
+    hosts: ['github.com', 'meta.fabricmc.net'],
     internals: {
       ...okInternals,
       probeTcp: async host => (host === 'github.com' ? { state: 'error', ms: null } : { state: 'ok', ms: 5 }),

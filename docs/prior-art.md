@@ -89,3 +89,15 @@ node scripts/prior-art.mjs "<功能关键词>" [--limit 5] [--json]
 - npm `java-parser` 命中 [java-parser](https://www.npmjs.com/package/java-parser)（Apache-2.0）、[java-ast](https://www.npmjs.com/package/java-ast)（MIT）。[awesome-dsh-plugin 清单](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/tree/main/data/plugins)（清单 CC0-1.0）按路径筛选 `minecraft|java-parser|java-ast`，见 minecraft-dev-starter、dsh-minecraft-agent 等，未见专用解析器，插件本体许可未核验。
 - 上游核对 [Fabric 映射迁移](https://docs.fabricmc.net/1.21.11/develop/porting/mappings)、[SlimeKnights Gradle 指南](https://slimeknights.github.io/docs/guides/gradle/) 与 [TConstruct POM](https://modmaven.dev/slimeknights/TConstruct/1.12.2-2.13.0.190/TConstruct-1.12.2-2.13.0.190.pom)，仅参考文档与元数据。
 - 决定 `reimplement`。保留零依赖和现有单行语句协议，在本项目限制去重范围并过滤注释与字面量。完整 Java AST 依赖超出本次修复范围，未复制第三方代码。
+
+### 2026-12-25 · mcdev fork：Fabric 26.3+、隐藏常驻预设、Team 自动开启、Blockbench 低模子代理
+
+- 查询：`dsh presets hidden deepseek harness`、`deepseek-harness agent-team setEnabled preset defaultEnabled`、`blockbench mcp plugin local endpoint bb-mcp`、`deepseek harness subagent preset hidden`。
+- 本次检出缺少 `scripts/prior-art.mjs`（上游文档提到但仓库没有该脚本），因此未能运行快捷检索；以下为手动 `web_search` / `web_fetch` / GitHub 元数据的真实结果，不是抄录旧记录。
+- 命中与决定：
+  - [`tkliuxing/dsh-presets-hidden`](https://github.com/tkliuxing/dsh-presets-hidden)（npm `dsh-presets-hidden@0.2.5`，MIT）提供浏览器端 preset 显隐与排序；能力超出本次需求（只需要隐藏本 fork 的内部预设），还会引入 React/client bundle。决定 **reimplement**：在 Host 的 `agentPresets.remoteExportList` 上做仅过滤 roster 的可逆包装，不改浏览器 UI 组件、不加依赖；保留上游参考链接。
+  - [`jasonjgardner/blockbench-mcp-plugin`](https://github.com/jasonjgardner/blockbench-mcp-plugin)（GPL-3.0，693 stars）提供 Blockbench 桌面 HTTP MCP（默认 `http://127.0.0.1:3000/bb-mcp`）和无头 stdio 两种形态。决定 **wrap**：通过已装的 `@deepseek-ai/dsh-mcp-client` 连接其本地 HTTP 服务，不复制其 GPL 源码；技能只写调用方法与建模方法，不包含其代码或资产。
+  - DSH 官方文档/源码：`@deepseek-ai/dsh-agent-team` 的 `defaultEnabled` 是全局部署配置，不能按 preset 条件启用；`TeamService.setEnabled(agent, enabled)` 接受根 Session Agent，并写 `team/mode`。决定 **wrap/adopt**：用 `agent/created` / `agent-preset/selected` / `agent/status` 事件在 commander Session 上调用 `ctx.agentTeams.setEnabled`，并尊重已经存在的显式 `team/mode` 选择；不修改 DSH 安装，不配置全局默认。
+  - 当前安装的 DSH `0.3.0-rc.5` 的 `PresetDefinition` 只有 `id/name/description/order/plugins`，没有 hidden 字段；上游变更记录见过 hidden 预设是目录形态的 `preset.yml` 演进，但当前 registry 未提供，因此不依赖未验证的新字段。
+  - 旧平台/旧版本资料仅作为删除项：本 fork 的产品边界（Fabric only, 26.3+）由 `lib/support-policy.js` 集中表达；Fabric 26.3/26.4 坐标沿用上游已有的真机构建记录。
+- 许可与署名：没有复制上述任何第三方源码或资产；Blockbench 仅链接官方仓库/安装地址。`docs/THIRD-PARTY.md`、`NOTICE` 保持原样，新增内容无第三方代码。

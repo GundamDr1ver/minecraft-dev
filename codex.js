@@ -138,12 +138,12 @@ export function apply(ctx, config = {}) {
       minecraftVersion: {
         type: 'string',
         required: true,
-        description: 'Target Minecraft version, e.g. 1.21.8, 1.12.2, 26.3. Coordinates come from the shipped line matrix.',
+        description: 'Target Minecraft version, 26.3 or newer (e.g. 26.3, 26.4, 26.5). Coordinates come from the shipped Fabric line matrix; 26.5+ is dynamic/unverified.',
       },
       javaVersion: {
         type: 'integer',
-        enum: [8, 17, 21, 25],
-        description: 'Java language level for the brief. Omit for the era default.',
+        enum: [25],
+        description: 'Java language level for the brief. This fork supports only Java 25; omit to use the default.',
       },
       sandbox: {
         type: 'string',

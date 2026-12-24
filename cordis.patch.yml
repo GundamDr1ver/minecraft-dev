@@ -16,31 +16,23 @@
         maxAuditRetries: 3
         maxCompileRounds: 3
 
-    # ── agent preset 自动安装（v0.6.0）──────────────────────────────────────
-    # `dsh plugin add` 只装 cordis 插件，不会把 preset 放进 roster 扫描的
-    # $DSH_HOME/.agent-presets/。此插件在每次 dsh 启动（挂载）时自动复制
-    # preset/minecraft/ 过去；目标已有 agent.cordis.yml 则跳过（不覆盖本地
-    # 修改）。可用配置 autoInstallPreset: false 关闭（见 README）。
+    # ── agent preset 注册与单一可见入口 ───────────────────────────────────
+    # 由 preset.js 向 DSH 0.3 的 agentPresets registry 注册：
+    #   - 唯一可见：mcdev-指挥官（mcdev-commander）
+    #   - 隐藏常驻：legacy minecraft / minecraft-architect、A/B/C/D 四个角色、
+    #     Blockbench 低模师 mc-modeler。隐藏项仍可被 subagent 绑定和显式选择，
+    #     只从预设列表（UI roster）过滤掉；隐藏 persona 均注入 Fabric 26.3+
+    #     HIDDEN_BOUNDARY。
+    # commander 会话由 lib/commander-team.js 自动打开 Agent Team 模式。
     - id: minecraft-preset
       name: minecraft-dev/preset
 
-    # ── 四子代理协作团队（v0.5.0 起；v0.10 改用 Agent Preset 承载角色）────────
-    # 4 个 tool-subagent 实例 = 4 个独立上下文的 spawn 子代理。
-    #
-    # dsh 0.2.1 起 `@deepseek-ai/dsh-tool-subagent` 删除了 `persona` 与
-    # `toolFilter` —— 两键残留会直接抛错（"no longer supported; configure
-    # persona and tool plugins in an Agent Preset and select it with
-    # agentPreset"）。角色（人设 + 工具组合）因此移入 Agent Preset：
-    # preset/roles.js 注册 mc-plan / mc-skeleton / mc-content / mc-verify，
-    # 每行用 `agentPreset` 指向其中一个。`backgroundMode` 也一并删除（0.2.1
-    # 起委派一律异步：启动即返回 id，完成时通知；人设里已写明如何回传结果）。
-    #
-    # 兼容性：`agentPreset` 在 ≤0.2.0 上会被静默忽略（schemastery 保留未知键，
-    # 旧版 tool-subagent 也不读它），所以同一份配置在旧版本上照样挂载成功，
-    # 只是子代理没有角色人设 —— 旧版本用户可直接选择对应 preset 来获得角色。
-    #
-    # maxDepth: 1 = 子代理自身位于 depth 1，允许首层委派；孙代（depth 2）被拒。
-    # 该键在三条线（0.1.5 / 0.1.7 / 0.2.x）上都存在，故保留。
+    # ── 子代理团队 ─────────────────────────────────────────────────────────
+    # DSH 0.3 的 tool-subagent 用 agentPreset 绑定完整的人设 + 工具组合。
+    # 下列行各自注册一个异步 subagent_* 工具，指向对应的隐藏常驻预设。
+    # 委派启动后立即返回 id，完成时通知调用方；角色人设已写明如何回传结果。
+    # maxDepth: 1 只允许根代理委派一层；子代理再委派会被拒绝。该键适用于
+    # 本 fork 支持的 DSH 0.3 线。
 
     - id: subagent-mc-plan
       name: '@deepseek-ai/dsh-tool-subagent'
@@ -73,3 +65,34 @@
         toolName: subagent_mc_verify
         agentPreset: mc-verify
         maxDepth: 1
+
+    # Low-poly modelling subagent: hidden resident preset mc-modeler, exposed
+    # to the commander as subagent_mc_modeler. The modeler uses the local
+    # Blockbench MCP row below (serverName mcdev_bb).
+    - id: subagent-mc-modeler
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: spawn
+        toolName: subagent_mc_modeler
+        agentPreset: mc-modeler
+        maxDepth: 1
+
+    # Local Blockbench MCP client. Blockbench desktop plugin defaults to
+    # http://127.0.0.1:3000/bb-mcp (settings > General > MCP Server Port /
+    # MCP Server Endpoint). It is optional at startup: when Blockbench is not
+    # running, the rest of the plugin still loads and the client reconnects.
+    # toolLoading: on-demand keeps the tool list small; load what you need with
+    # mcp__mcdev_bb__load_tools. Change the URL here if you use another port.
+    - id: minecraft-blockbench-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: mcdev_bb
+        transport: streamable-http
+        url: http://127.0.0.1:3000/bb-mcp
+        failOnStartupError: false
+        toolLoading: on-demand
+        startupTimeoutMs: 15000
+        reconnect:
+          enabled: true
+          initialDelayMs: 1000
+          maxAttempts: 3

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
 
 /**
  * The shipped platform indexes are generated artefacts, and generated artefacts
@@ -31,11 +32,7 @@ const CORPUS_CAP = 3 * 1024 * 1024
 
 /** Skills that may carry an index, mapped to the platform name in the header. */
 const PLATFORMS = {
-  'minecraft-paper-plugin': 'paper',
   'minecraft-fabric-mod': 'fabric',
-  'minecraft-forge-mod': 'forge',
-  'minecraft-neoforge-mod': 'neoforge',
-  'minecraft-spigot-legacy': 'spigot',
 }
 
 /** Index files (not the metadata companions) of one skill. */
@@ -125,10 +122,18 @@ test('coverage tables list exactly the lines that exist', () => {
   }
 })
 
-test('the generator scripts remain the documented entry points', () => {
+test('the index generator scripts remain available for the next Fabric line', () => {
   for (const script of ['scripts/fetch-mc-api-index.mjs', 'scripts/fetch-mod-api-index.mjs', 'scripts/mc-index-lib.mjs']) {
     assert.ok(existsSync(join(REPO, script)), `${script} must exist`)
   }
-  const majorMods = readFileSync(join(SKILLS, 'minecraft-major-mods', 'SKILL.md'), 'utf8')
-  assert.ok(majorMods.includes('fetch-mod-api-index'), 'the major-mods skill must document the local mod-index workflow')
+})
+
+test('the offline index check still imports and passes after the Fabric-only pruning', () => {
+  const result = spawnSync(process.execPath, ['scripts/fetch-mc-api-index.mjs', '--check'], {
+    cwd: REPO,
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 0, result.stderr || result.stdout)
+  assert.match(result.stdout, /fabric\/26\.3\.md: ok/)
+  assert.match(result.stdout, /fabric\/26\.4\.md: ok/)
 })

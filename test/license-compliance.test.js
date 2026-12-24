@@ -64,9 +64,9 @@ test('the published package ships the NOTICE file', () => {
   assert.ok(existsSync(join(REPO, 'NOTICE')), 'NOTICE must exist at the repository root')
 })
 
-test('the version reflects the licence transition', () => {
-  // 0.12.0 carries the licence transition; patches keep the same major/minor.
-  const [, minor] = pkg.version.split('.').map(Number)
-  assert.ok(Number.isInteger(minor) && minor >= 12, `expected a 0.12+ release, got ${pkg.version}`)
+test('the fork release is a semantic version kept separate from upstream wording', () => {
+  // The fork is a new 1.0.0 line with the same Apache-2.0 licence; upstream
+  // README wording about 0.12+/0.11.0 is not a version requirement for this fork.
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
   assert.notEqual(pkg.version, '0.11.0', 'the MIT release must not come back')
 })

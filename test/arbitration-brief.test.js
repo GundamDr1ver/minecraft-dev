@@ -10,8 +10,8 @@ function frozenProject(modules = ['storage', 'gui', 'command']) {
   const root = mkdtempSync(join(tmpdir(), 'mcdev-brief-'))
   freezeContract({
     projectDir: root,
-    platform: 'paper',
-    minecraftVersion: '1.21.8',
+    platform: 'fabric',
+    minecraftVersion: '26.4',
     packageName: 'com.example.plugin',
     modules: modules.map(id => ({ id, methods: ['void init()'], dto: [{ name: `${id}Info`, fields: ['java.lang.String name'] }] })),
     generatedAt: '2026-11-03T00:00:00.000Z',
